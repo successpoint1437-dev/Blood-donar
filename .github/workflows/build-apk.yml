@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -168,9 +168,35 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Publish public GitHub Release download URL
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v1.0-debug
+          ASSET: LifeSaver-debug.apk
+        run: |
+          set -euo pipefail
+          cp app/build/outputs/apk/debug/app-debug.apk "${ASSET}"
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${ASSET}" --repo "${GITHUB_REPOSITORY}" --clobber
+          else
+            gh release create "${TAG}" "${ASSET}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "LifeSaver Android App (Debug Build)" \
+              --notes "Direct Android APK installation download built automatically from ${GITHUB_REPOSITORY}." \
+              --latest
+          fi
+          DIRECT_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${ASSET}"
+          LATEST_URL="https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/${ASSET}"
+          echo "Direct APK Download URL: ${DIRECT_URL}"
+          echo "Latest APK Download URL: ${LATEST_URL}"
+          echo "### Direct Android Installation URL" >> "${GITHUB_STEP_SUMMARY}"
+          echo "- Direct link: ${DIRECT_URL}" >> "${GITHUB_STEP_SUMMARY}"
+          echo "- Latest link: ${LATEST_URL}" >> "${GITHUB_STEP_SUMMARY}"
+
       - name: Clean up temporary build credentials
         if: always()
         run: |
+          rm -f LifeSaver-debug.apk
           if [ "${CREATED_DEBUG_KEYSTORE:-false}" = "true" ]; then
             rm -f debug.keystore
           fi
