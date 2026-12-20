@@ -1,4 +1,3 @@
-
 name: Build LifeSaver APK
 
 on:
@@ -9,38 +8,172 @@ permissions:
 
 jobs:
   build:
+    name: Build LifeSaver Debug APK
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout source code
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "21"
 
-      - name: Generate temporary debug keystore
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install required Android SDK components
         run: |
-          keytool -genkeypair -noprompt -v \
-            -keystore debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platform-tools" "build-tools;37.0.0"
+          if ! sdkmanager "platforms;android-37.0"; then
+            echo "::warning::platforms;android-37.0 not found; trying platforms;android-37"
+            sdkmanager "platforms;android-37"
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Prepare debug keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -f "debug.keystore" ]; then
+            echo "Using existing debug.keystore present in workspace."
+          elif [ -n "${DEBUG_KEYSTORE_BASE64}" ]; then
+            echo "Restoring debug.keystore from DEBUG_KEYSTORE_BASE64 secret."
+            printf '%s' "${DEBUG_KEYSTORE_BASE64}" | tr -d '\r\n ' | base64 -d > debug.keystore
+            echo "CREATED_DEBUG_KEYSTORE=true" >> "${GITHUB_ENV}"
+          else
+            echo "Generating temporary debug.keystore for debugConfig signing."
+            keytool -genkeypair -noprompt \
+              -keystore debug.keystore \
+              -storetype PKCS12 \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            echo "CREATED_DEBUG_KEYSTORE=true" >> "${GITHUB_ENV}"
+            echo "::warning::Temporary debug.keystore generated. If Google Sign-In fails on this APK, add the SHA-1/SHA-256 below to Firebase Console or set the DEBUG_KEYSTORE_BASE64 secret."
+          fi
+
+          echo "### Debug APK Signing Fingerprints" >> "${GITHUB_STEP_SUMMARY}"
+          echo '```' >> "${GITHUB_STEP_SUMMARY}"
+          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey \
+            | grep -E "SHA1:|SHA256:" | tee -a "${GITHUB_STEP_SUMMARY}"
+          echo '```' >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Verify or restore Firebase google-services.json
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "app/google-services.json" ]; then
+            if [ -n "${GOOGLE_SERVICES_JSON_BASE64}" ]; then
+              echo "Restoring app/google-services.json from GOOGLE_SERVICES_JSON_BASE64 secret."
+              mkdir -p app
+              printf '%s' "${GOOGLE_SERVICES_JSON_BASE64}" | tr -d '\r\n ' | base64 -d > app/google-services.json
+              echo "CREATED_GOOGLE_SERVICES_JSON=true" >> "${GITHUB_ENV}"
+            elif [ -n "${GOOGLE_SERVICES_JSON}" ]; then
+              echo "Restoring app/google-services.json from GOOGLE_SERVICES_JSON secret."
+              mkdir -p app
+              printf '%s' "${GOOGLE_SERVICES_JSON}" > app/google-services.json
+              echo "CREATED_GOOGLE_SERVICES_JSON=true" >> "${GITHUB_ENV}"
+            else
+              echo "::error::app/google-services.json is missing. Without it, Google Services cannot generate R.string.default_web_client_id for AuthHelper.kt. Commit your real app/google-services.json or add the GOOGLE_SERVICES_JSON_BASE64 (or GOOGLE_SERVICES_JSON) GitHub Actions secret."
+              exit 1
+            fi
+          fi
+
+          python3 - <<'PY'
+          import json, sys
+          path = "app/google-services.json"
+          try:
+              with open(path, "r", encoding="utf-8") as f:
+                  data = json.load(f)
+          except Exception as exc:
+              print(f"::error::{path} is not valid JSON: {exc}", file=sys.stderr)
+              sys.exit(1)
+
+          expected_pkg = "com.aistudio.lifesaver.blrxqk"
+          clients = data.get("client", [])
+          matching = [
+              c for c in clients
+              if c.get("client_info", {}).get("android_client_info", {}).get("package_name") == expected_pkg
+          ]
+          if not matching:
+              found = [
+                  c.get("client_info", {}).get("android_client_info", {}).get("package_name")
+                  for c in clients
+              ]
+              print(
+                  f"::error::{path} does not contain Android client for package '{expected_pkg}'. Found: {found}",
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+
+          web_clients = [
+              oc for oc in matching[0].get("oauth_client", [])
+              if oc.get("client_type") == 3 and oc.get("client_id")
+          ]
+          if not web_clients:
+              print(
+                  f"::error::{path} is missing an OAuth Web Client ID (client_type: 3) for '{expected_pkg}'. Enable Google Sign-In in Firebase Console -> Authentication -> Sign-in method, then re-download google-services.json.",
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+
+          print(f"Verified {path} contains Firebase Android client ({expected_pkg}) and OAuth Web Client ID (client_type: 3).")
+          PY
+
+          if [ ! -f "app/src/main/res/values/firebase_applet_config.xml" ]; then
+            echo "::warning::app/src/main/res/values/firebase_applet_config.xml is missing. Firestore database ID and App Check reCAPTCHA site key may not load at runtime."
+          fi
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
 
       - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
+
+      - name: Verify APK output
         run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          set -euo pipefail
+          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "${APK_PATH}" ]; then
+            echo "::error::Expected APK not found at ${APK_PATH}"
+            exit 1
+          fi
+          APK_SIZE="$(du -h "${APK_PATH}" | cut -f1)"
+          echo "Built APK: ${APK_PATH} (${APK_SIZE})"
+          echo "### Build Output" >> "${GITHUB_STEP_SUMMARY}"
+          echo "- File: \`${APK_PATH}\`" >> "${GITHUB_STEP_SUMMARY}"
+          echo "- Size: **${APK_SIZE}**" >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: LifeSaver-Debug-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 30
+
+      - name: Clean up temporary build credentials
+        if: always()
+        run: |
+          if [ "${CREATED_DEBUG_KEYSTORE:-false}" = "true" ]; then
+            rm -f debug.keystore
+          fi
+          if [ "${CREATED_GOOGLE_SERVICES_JSON:-false}" = "true" ]; then
+            rm -f app/google-services.json
+          fi
