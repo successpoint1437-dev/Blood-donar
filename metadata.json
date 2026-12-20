@@ -1,0 +1,6 @@
+{
+  "name": "LifeSaver",
+  "description": "AI-powered emergency blood donor finder connecting patients with nearby compatible, consenting donors via real-time cloud sync and OpenStreetMap.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

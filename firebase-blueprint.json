@@ -1,0 +1,189 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing PII, preferences, consent flags, and active demo role.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "mobile": { "type": "string" },
+        "bloodGroup": { "type": "string", "enum": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] },
+        "city": { "type": "string" },
+        "area": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "activeRole": { "type": "string", "enum": ["DONOR", "REQUESTER", "ADMIN"] },
+        "ageConfirmed": { "type": "boolean" },
+        "available": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "verified": { "type": "boolean" },
+        "shareContactConsent": { "type": "boolean" },
+        "notifyEmergency": { "type": "boolean" },
+        "notifyResponses": { "type": "boolean" },
+        "notifyStatusUpdates": { "type": "boolean" },
+        "notifyReminders": { "type": "boolean" },
+        "totalDonations": { "type": "integer" },
+        "lastDonationLabel": { "type": "string" },
+        "profileCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "fullName", "email", "mobile", "bloodGroup", "city", "area", "activeRole", "ageConfirmed", "available", "active", "verified", "shareContactConsent", "profileCompleted", "createdAt", "updatedAt"]
+    },
+    "DonorListing": {
+      "title": "DonorListing",
+      "description": "Public-safe donor directory listing. Contact phone is populated only when shareContactConsent is true.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "bloodGroup": { "type": "string", "enum": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] },
+        "city": { "type": "string" },
+        "area": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "available": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "verified": { "type": "boolean" },
+        "ageConfirmed": { "type": "boolean" },
+        "shareContactConsent": { "type": "boolean" },
+        "contactPhone": { "type": "string" },
+        "totalDonations": { "type": "integer" },
+        "lastDonationLabel": { "type": "string" },
+        "sampleData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "fullName", "bloodGroup", "city", "area", "latitude", "longitude", "available", "active", "verified", "ageConfirmed", "shareContactConsent", "totalDonations", "sampleData", "createdAt", "updatedAt"]
+    },
+    "BloodRequest": {
+      "title": "BloodRequest",
+      "description": "Emergency blood request with privacy-safe patient reference label and AI urgency/duplicate screening metadata.",
+      "type": "object",
+      "properties": {
+        "requesterId": { "type": "string" },
+        "patientLabel": { "type": "string" },
+        "bloodGroup": { "type": "string", "enum": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] },
+        "unitsNeeded": { "type": "integer" },
+        "hospitalName": { "type": "string" },
+        "hospitalArea": { "type": "string" },
+        "city": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "contactNumber": { "type": "string" },
+        "priority": { "type": "string", "enum": ["CRITICAL", "URGENT", "STANDARD"] },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "MATCHED", "FULFILLED", "CANCELLED", "FLAGGED"] },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "HIDDEN"] },
+        "aiUrgencyScore": { "type": "integer" },
+        "aiAssessment": { "type": "string" },
+        "suspiciousFlag": { "type": "boolean" },
+        "sampleData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requesterId", "patientLabel", "bloodGroup", "unitsNeeded", "hospitalName", "hospitalArea", "city", "latitude", "longitude", "contactNumber", "priority", "status", "visibility", "aiUrgencyScore", "suspiciousFlag", "sampleData", "createdAt", "updatedAt"]
+    },
+    "DonationResponse": {
+      "title": "DonationResponse",
+      "description": "Tracks donor responses and donation history records linking donors to emergency requests.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string" },
+        "requesterId": { "type": "string" },
+        "donorId": { "type": "string" },
+        "donorName": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "bloodGroup": { "type": "string", "enum": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] },
+        "hospitalName": { "type": "string" },
+        "patientLabel": { "type": "string" },
+        "units": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "DECLINED", "COMPLETED"] },
+        "responseNote": { "type": "string" },
+        "dateLabel": { "type": "string" },
+        "sampleData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "requesterId", "donorId", "donorName", "ownerId", "bloodGroup", "hospitalName", "patientLabel", "units", "status", "dateLabel", "sampleData", "createdAt", "updatedAt"]
+    },
+    "HospitalLocation": {
+      "title": "HospitalLocation",
+      "description": "Reference hospital and blood bank locations displayed on OpenStreetMap and request selector.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "area": { "type": "string" },
+        "city": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "helpline": { "type": "string" },
+        "hasBloodBank": { "type": "boolean" },
+        "sampleData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "area", "city", "latitude", "longitude", "helpline", "hasBloodBank", "sampleData", "createdAt"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "Per-user inbox notification for emergency alerts, donor responses, updates, and donation reminders.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string", "enum": ["EMERGENCY", "RESPONSE", "STATUS", "REMINDER"] },
+        "read": { "type": "boolean" },
+        "relatedRequestId": { "type": "string" },
+        "timeLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "category", "read", "timeLabel", "createdAt"]
+    },
+    "SupportMessage": {
+      "title": "SupportMessage",
+      "description": "Contact Us inquiry or feedback submitted by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderEmail": { "type": "string" },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "senderName", "senderEmail", "subject", "message", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "Per-user notification inbox."
+    },
+    "/donors/{donorId}": {
+      "schema": { "$ref": "#/entities/DonorListing" },
+      "description": "Public-safe searchable donor directory."
+    },
+    "/bloodRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/BloodRequest" },
+      "description": "Emergency blood requests."
+    },
+    "/donationResponses/{responseId}": {
+      "schema": { "$ref": "#/entities/DonationResponse" },
+      "description": "Donor responses and donation history."
+    },
+    "/hospitals/{hospitalId}": {
+      "schema": { "$ref": "#/entities/HospitalLocation" },
+      "description": "Hospital and blood bank reference directory."
+    },
+    "/supportMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/SupportMessage" },
+      "description": "User Contact Us messages."
+    }
+  }
+}

@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">LifeSaver</string>
+    <string name="tagline">Every second counts. Every drop saves a life.</string>
+    <string name="medical_disclaimer">AI guidance is informational only. Blood compatibility and donor eligibility must always be confirmed by qualified healthcare professionals.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="emergency_request_cta">Request Blood Urgently</string>
+    <string name="ai_assistant_title">LifeSaver AI Assistant</string>
+    <string name="contact_privacy_note">Contact details are displayed only when a donor explicitly consents to sharing them.</string>
+    <string name="notification_channel_name">LifeSaver Emergency Alerts</string>
+    <string name="notification_channel_desc">Emergency blood requests, donor responses, status updates, and donation reminders.</string>
+</resources>
